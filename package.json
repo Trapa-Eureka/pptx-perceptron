@@ -4,7 +4,12 @@
   "private": true,
   "type": "module",
   "description": "A one-layer neural network inside a PowerPoint file. No macros.",
-  "scripts": { "probe": "node src/probe.mjs" },
+  "scripts": {
+    "probe": "node src/probe.mjs",
+    "train": "node src/train.mjs",
+    "evaluate": "node src/evaluate.mjs",
+    "test": "node --test"
+  },
   "engines": { "node": ">=22" },
   "dependencies": { "jszip": "^3.10.1", "pptxgenjs": "^4.0.1" }
 }
