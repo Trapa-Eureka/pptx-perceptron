@@ -1,9 +1,8 @@
 // Step 1 probe: does PowerPoint do what the network needs?
 // Writes probe/step1-probe.pptx. No model here, only two hand-picked tests.
 import { mkdirSync, writeFileSync } from 'node:fs';
-import JSZip from 'jszip';
 import PptxGenJS from 'pptxgenjs';
-import { timingXml } from './timing.mjs';
+import { addAnimations, cellTriggers } from './animate.mjs';
 
 const OUT = 'probe/step1-probe.pptx';
 const gray = (opacities) => Math.round(255 * opacities.reduce((light, a) => light * (1 - a), 1));
@@ -42,11 +41,7 @@ function newSlide(title, help) {
   return { slide, text, shape, cell, veil, triggers };
 }
 
-function wire(s, cells, clearName) {
-  for (const [c, veils] of cells) s.triggers.push({ on: `${c}-off`, show: [`${c}-on`, ...veils] });
-  for (const [c, veils] of cells) s.triggers.push({ on: `${c}-on`, hide: [`${c}-on`, ...veils] });
-  s.triggers.push({ on: clearName, hide: cells.flatMap(([c, veils]) => [`${c}-on`, ...veils]) });
-}
+const wire = (s, cells, clear) => s.triggers.push(...cellTriggers(cells, clear));
 
 // Test A: 2 cells x 2 answer boxes.
 {
@@ -96,25 +91,6 @@ function wire(s, cells, clearName) {
   wire(s, [...v5.map((v, i) => [`five${i + 1}`, [v]]), ['many1', v25]], 'clear');
 }
 
-// pptxgenjs cannot write animations, so add them to the slide XML afterwards.
-const zip = await JSZip.loadAsync(await pres.write({ outputType: 'nodebuffer' }));
-for (const [i, triggers] of triggersBySlide.entries()) {
-  const path = `ppt/slides/slide${i + 1}.xml`;
-  let xml = await zip.file(path).async('string');
-  // pptxgenjs gives tables an id that a text box already has. Ids must be unique.
-  xml = xml.replace(/<p:cNvPr id="\d+" name="Table (\d+)"/g, (_, n) => `<p:cNvPr id="${9000 + Number(n)}" name="Table ${n}"`);
-  const ids = new Map([...xml.matchAll(/<p:cNvPr id="(\d+)" name="([^"]*)"/g)].map((m) => [m[2], m[1]]));
-  const id = (name) => {
-    if (!ids.has(name)) throw new Error(`No shape named ${name} on slide ${i + 1}`);
-    return ids.get(name);
-  };
-  const resolved = triggers.map((t) => ({ on: id(t.on), show: t.show?.map(id), hide: t.hide?.map(id) }));
-  // advClick="0": a click on empty space must not leave the slide.
-  xml = xml.replace('</p:sld>', `<p:transition advClick="0"/>${timingXml(resolved)}</p:sld>`);
-  zip.file(path, xml);
-}
-// Folder entries are not needed, and some cloud services reject them.
-for (const [name, entry] of Object.entries(zip.files)) if (entry.dir) delete zip.files[name];
 mkdirSync('probe', { recursive: true });
-writeFileSync(OUT, await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
+writeFileSync(OUT, await addAnimations(await pres.write({ outputType: 'nodebuffer' }), triggersBySlide));
 console.log(`Wrote ${OUT}`);
