@@ -1,16 +1,28 @@
 {
   "name": "pptx-perceptron",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "A one-layer neural network inside a PowerPoint file. No macros.",
+  "description": "A tiny neural network inside a slide deck. No macros, no code.",
+  "license": "MIT",
+  "author": "Jinho Son",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Trapa-Eureka/pptx-perceptron.git"
+  },
   "scripts": {
     "probe": "node src/probe.mjs",
     "train": "node src/train.mjs",
     "build": "node src/build.mjs && node src/build-links.mjs",
     "evaluate": "node src/evaluate.mjs",
-    "test": "node --test"
+    "test": "node --test",
+    "check": "node src/check.mjs && node --test"
   },
-  "engines": { "node": ">=22" },
-  "dependencies": { "jszip": "^3.10.1", "pptxgenjs": "^4.0.1" }
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "jszip": "^3.10.1",
+    "pptxgenjs": "^4.0.1"
+  }
 }
