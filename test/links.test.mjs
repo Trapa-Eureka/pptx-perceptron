@@ -9,11 +9,13 @@ import { CLASSES } from '../src/shapes.mjs';
 
 const opacity = fit3();
 const slides = [];
+const FIRST = 2; // the empty grid
+const LAST = 513;
 
 before(async () => {
   const zip = await JSZip.loadAsync(await buildLinkDeck(opacity));
   assert.deepEqual(Object.keys(zip.files).filter((n) => /vba|notesSlide\d/i.test(n)), []);
-  for (let n = 1; n <= 512; n++) {
+  for (let n = 1; n <= 514; n++) {
     const xml = await zip.file(`ppt/slides/slide${n}.xml`).async('string');
     const rels = await zip.file(`ppt/slides/_rels/slide${n}.xml.rels`).async('string');
     assert.doesNotMatch(rels, /External/);
@@ -32,7 +34,7 @@ const boxes = (n) =>
   CLASSES.map((c) => slides[n].shapes.filter((s) => s.name.startsWith(`veil-${c}-`)).reduce((b, s) => Math.round(b * (1 - s.alpha)), 255));
 
 test('all 512 drawings show the numbers of the model', () => {
-  for (let n = 1; n <= 512; n++) {
+  for (let n = FIRST; n <= LAST; n++) {
     const image = [...Array(9)].map((_, i) => (slides[n].get(`cell-${i + 1}`).color === '2F6FDE' ? 1 : 0));
     assert.deepEqual(boxes(n), brightness(opacity, image));
   }
@@ -40,7 +42,7 @@ test('all 512 drawings show the numbers of the model', () => {
 
 test('a click changes only that cell, and a second click undoes it', () => {
   const pressed = (n) => slides[n].shapes.filter((s) => s.name.startsWith('cell-')).map((s) => s.color === '2F6FDE');
-  for (let n = 1; n <= 512; n++)
+  for (let n = FIRST; n <= LAST; n++)
     for (let i = 0; i < 9; i++) {
       const next = slides[n].get(`cell-${i + 1}`).to;
       assert.deepEqual(pressed(next), pressed(n).map((v, j) => (j === i ? !v : v)));
@@ -48,10 +50,20 @@ test('a click changes only that cell, and a second click undoes it', () => {
     }
 });
 
-test('Clear goes to the empty slide, and every other shape stays put', () => {
-  for (let n = 1; n <= 512; n++)
-    for (const s of slides[n].shapes) if (!s.name.startsWith('cell-')) assert.equal(s.to, s.name === 'clear' ? 1 : n);
-  assert.deepEqual(boxes(1), [255, 255, 255, 255]);
+test('the buttons go to the right slide, and every other shape stays put', () => {
+  const buttons = { clear: FIRST, examples: 1, inside: 514 };
+  for (let n = FIRST; n <= LAST; n++)
+    for (const s of slides[n].shapes) if (!s.name.startsWith('cell-')) assert.equal(s.to, buttons[s.name] ?? n);
+  assert.deepEqual(boxes(FIRST), [255, 255, 255, 255]);
+});
+
+test('the start page and the inside page lead to the empty grid', () => {
+  for (const [n, button] of [[1, 'start'], [514, 'back']])
+    for (const s of slides[n].shapes) assert.equal(s.to, s.name === button ? FIRST : n);
+});
+
+test('the inside page shows the numbers of the model', () => {
+  CLASSES.forEach((name, k) => opacity[k].forEach((a, i) => assert.equal(slides[514].get(`weight-${name}-${i + 1}`).alpha, a)));
 });
 
 test('all four shapes are right and easy to see', () => {
